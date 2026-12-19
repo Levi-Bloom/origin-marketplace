@@ -17,6 +17,8 @@ import { Body, BrandTitle, Loading, Screen } from '@/components/ui';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { FiltersProvider } from '@/lib/filters';
 import { LocationProvider } from '@/lib/location';
+import { PushNotifications } from '@/lib/notifications';
+import { PaymentsProvider } from '@/lib/payments';
 import { isSupabaseConfigured } from '@/lib/supabase';
 import { spacing, useTheme } from '@/lib/theme';
 
@@ -45,11 +47,14 @@ export default function RootLayout() {
       <StatusBar style="auto" />
       {isSupabaseConfigured ? (
         <AuthProvider>
-          <LocationProvider>
-            <FiltersProvider>
-              <RootNavigator />
-            </FiltersProvider>
-          </LocationProvider>
+          <PaymentsProvider>
+            <LocationProvider>
+              <FiltersProvider>
+                <RootNavigator />
+                <PushNotifications />
+              </FiltersProvider>
+            </LocationProvider>
+          </PaymentsProvider>
         </AuthProvider>
       ) : (
         <SetupNeeded />
@@ -80,7 +85,13 @@ function RootNavigator() {
         <Stack.Screen name="chat/[id]" />
         <Stack.Screen name="account/edit" />
         <Stack.Screen name="account/saved" />
+        <Stack.Screen name="account/orders" />
+        <Stack.Screen name="account/payouts" />
+        <Stack.Screen name="account/verify" />
+        <Stack.Screen name="account/admin" />
+        <Stack.Screen name="order/[id]" />
         <Stack.Screen name="filters" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="report" options={{ presentation: 'modal' }} />
       </Stack.Protected>
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="(auth)" />
