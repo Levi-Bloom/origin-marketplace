@@ -4,56 +4,34 @@ A mobile marketplace for buying and selling livestock. Built with Expo (React Na
 
 ## Status
 
-**Built**
+All six milestones from the plan are built:
 
-- Sign in with a 6-digit email code
-- **Browse:** two-column listing grid, species chips, breed search, sort, distance from your location, filter sheet (distance, species, price, health certificate, registered, verified sellers)
-- **Listing detail:** photo pager, price and lot total, details, health papers (tap to open), seller, save, share; sellers can mark sold, remove or relist
-- **Sell:** 4-step flow — photos (library or camera, pick the cover), details, health documents and official IDs, price and pickup town — uploads photos (resized) and documents, then publishes
-- **Messages:** conversation list with unread counts and buying/selling tabs; live chat with read receipts
-- **Account:** profile, my listings with status, saved listings, profile editing
-- Design: Origin Marketplace brand header, Archivo + Inter type, pasture green, faint Origin symbol watermark, light and dark mode
+- **Sign in** with a 6-digit email code
+- **Browse:** two-column grid, species chips, breed search, sort, distance from your location, filter sheet
+- **Listing detail:** photos, price and lot total, details, health papers, seller, save, share, report
+- **Sell:** photos (library or camera), details, health documents and official IDs, price and pickup town
+- **Messages:** conversation list with unread counts; live chat with photos and read receipts
+- **Payments:** Stripe Connect. Buyers pay in the app, Origin holds the money until pickup, then pays the seller minus the platform fee. Sellers set up payouts with Stripe Express. Pickup confirmation, problem reports, refunds and automatic release after 72 hours.
+- **Orders:** purchases and sales with status, timeline and actions
+- **Push notifications** for messages, sales, pickup, refunds and payouts
+- **Verification:** confirm a phone number by text to earn the Verified seller badge
+- **Reports and admin:** report a listing or a member; admins review reports, remove listings and settle disputes in the app
+- Light and dark mode, Origin Marketplace branding from the design canvas
 
-**Not yet**
-
-- In-app payments and payouts (milestone 5). Checkout explains the protected-payment flow and sends buyers to Messages for now.
-- Photos in chat, push notifications, verification, admin tools (milestone 6)
+Payments and push notifications need the iPhone or Android app (a development build). The web version covers browsing, selling and messaging.
 
 ## Getting started
 
-1. **Install**
+**[docs/SETUP.md](docs/SETUP.md)** walks through Supabase, Stripe, push, SMS and getting the app on your phone.
 
-   ```bash
-   npm install
-   ```
+Quick local run (browsing, selling and chat, no payments):
 
-2. **Create a Supabase project** at [supabase.com](https://supabase.com), then apply the schema:
-
-   ```bash
-   npx supabase login
-   npx supabase link --project-ref <your-project-ref>
-   npx supabase db push
-   ```
-
-   Or paste each file in `supabase/migrations/` into the SQL editor, in order.
-
-3. **Realtime chat** needs no setup: the first migration adds `messages` to Supabase Realtime.
-
-4. **Send codes, not links.** In Supabase → Authentication → Emails → *Magic Link*, put `{{ .Token }}` in the template so the email contains the 6-digit code the app asks for.
-
-5. **Configure the app**
-
-   ```bash
-   cp .env.example .env   # then fill in your project URL and publishable key
-   ```
-
-6. **Run**
-
-   ```bash
-   npx expo start
-   ```
-
-   Open in Expo Go, an iOS simulator, an Android emulator, or press `w` for web.
+```bash
+npm install
+npx supabase start && npx supabase db reset   # needs Docker; loads sample listings
+cp .env.example .env                           # use the local URL and key that `supabase start` prints
+npx expo start --web
+```
 
 ## Project layout
 
@@ -67,7 +45,9 @@ src/
     checkout/[id].tsx   Checkout (payments not live yet)
     chat/[id].tsx       Conversation
     filters.tsx         Filter sheet (modal)
-    account/            Edit profile, saved listings
+    report.tsx          Report a listing or member (modal)
+    order/[id].tsx      Order status, pickup, release, problems
+    account/            Profile, saved, orders, payouts, verification, admin
   components/           Shared UI (ui.tsx) and ListingCard
   lib/
     supabase.ts         Supabase client (session stored in AsyncStorage)
@@ -77,7 +57,15 @@ src/
     location.tsx        Device location (expo-location) for distance search
     filters.tsx         Browse filters shared by Browse and the filter sheet
     storage.ts          Photo/document upload and URLs
-supabase/migrations/    SQL schema, RLS policies, storage buckets
+    payments*.tsx       Stripe PaymentSheet (native) / web fallback
+    notifications*.tsx  Push registration and tap handling (native) / web no-op
+    api.ts              Calling Edge Functions
+supabase/
+  migrations/           SQL schema, RLS policies, storage buckets, RPCs
+  functions/            Edge Functions: checkout, Stripe webhook, payouts, order actions,
+                        auto-release, message notifications (Deno)
+  seed.sql              Sample listings for local development
+docs/SETUP.md           Full setup guide
 ```
 
 ## Data and security notes
@@ -98,4 +86,5 @@ supabase/migrations/    SQL schema, RLS policies, storage buckets
 ```bash
 npm run typecheck
 npm run lint
+deno test supabase/functions    # fee and payout math
 ```

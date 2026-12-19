@@ -42,6 +42,20 @@
           "photosPermission": "Origin Marketplace needs your photos to add pictures to your listings.",
           "cameraPermission": "Origin Marketplace uses the camera so you can photograph animals for a listing."
         }
+      ],
+      "expo-web-browser",
+      [
+        "@stripe/stripe-react-native",
+        {
+          "merchantIdentifier": "merchant.com.levibloom.originmarketplace",
+          "enableGooglePay": false
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#2F5D3A"
+        }
       ]
     ],
     "experiments": {

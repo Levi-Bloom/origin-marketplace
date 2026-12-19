@@ -18,7 +18,7 @@ type AnimalSex = 'male' | 'female' | 'castrated' | 'mixed' | 'unknown';
 type PriceType = 'each' | 'per_lb' | 'lot';
 type ListingStatus = 'draft' | 'active' | 'pending' | 'sold' | 'removed';
 type ListingDocType = 'health_certificate' | 'registration' | 'test_results' | 'other';
-type OrderStatus = 'paid' | 'picked_up' | 'released' | 'disputed' | 'refunded';
+type OrderStatus = 'awaiting_payment' | 'paid' | 'picked_up' | 'released' | 'disputed' | 'refunded' | 'canceled';
 
 type ProfileRow = {
   id: string;
@@ -31,6 +31,7 @@ type ProfileRow = {
   longitude: number | null;
   verified: boolean;
   stripe_account_id: string | null;
+  payouts_enabled: boolean;
   created_at: string;
   updated_at: string;
 };
@@ -101,7 +102,18 @@ type OrderRow = {
   amount_cents: number;
   fee_cents: number;
   stripe_payment_intent_id: string | null;
+  stripe_charge_id: string | null;
+  stripe_transfer_id: string | null;
+  stripe_refund_id: string | null;
   status: OrderStatus;
+  paid_at: string | null;
+  picked_up_at: string | null;
+  release_after: string | null;
+  released_at: string | null;
+  disputed_at: string | null;
+  dispute_reason: string | null;
+  refunded_at: string | null;
+  canceled_at: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -113,6 +125,57 @@ type ReportRow = {
   reported_user_id: string | null;
   reason: string;
   created_at: string;
+  status: 'open' | 'resolved' | 'dismissed';
+  resolved_at: string | null;
+  resolved_by: string | null;
+  resolution_note: string | null;
+};
+
+type PushTokenRow = {
+  token: string;
+  user_id: string;
+  platform: 'ios' | 'android' | 'web';
+  updated_at: string;
+};
+
+export type OrderSummaryRow = {
+  id: string;
+  listing_id: string;
+  listing_title: string;
+  cover_path: string | null;
+  i_am_seller: boolean;
+  other_name: string;
+  amount_cents: number;
+  fee_cents: number;
+  status: OrderStatus;
+  created_at: string;
+  paid_at: string | null;
+  picked_up_at: string | null;
+  release_after: string | null;
+  released_at: string | null;
+  dispute_reason: string | null;
+};
+
+export type AdminReportRow = {
+  id: string;
+  created_at: string;
+  reason: string;
+  reporter_name: string;
+  listing_id: string | null;
+  listing_title: string | null;
+  listing_status: ListingStatus | null;
+  reported_user_id: string | null;
+  reported_name: string;
+};
+
+export type AdminDisputeRow = {
+  id: string;
+  listing_title: string;
+  buyer_name: string;
+  seller_name: string;
+  amount_cents: number;
+  dispute_reason: string | null;
+  disputed_at: string | null;
 };
 
 type SavedListingRow = {
@@ -182,11 +245,17 @@ export type Database = {
       orders: Table<OrderRow, 'listing_id' | 'buyer_id' | 'seller_id' | 'amount_cents'>;
       reports: Table<ReportRow, 'reporter_id' | 'reason'>;
       saved_listings: Table<SavedListingRow, 'user_id' | 'listing_id'>;
+      push_tokens: Table<PushTokenRow, 'token' | 'user_id' | 'platform'>;
     };
     Views: { [_ in never]: never };
     Functions: {
       get_my_profile: { Args: Record<string, never>; Returns: ProfileRow[] };
       my_conversations: { Args: Record<string, never>; Returns: ConversationSummaryRow[] };
+      my_orders: { Args: Record<string, never>; Returns: OrderSummaryRow[] };
+      is_admin: { Args: Record<string, never>; Returns: boolean };
+      admin_reports: { Args: Record<string, never>; Returns: AdminReportRow[] };
+      admin_disputes: { Args: Record<string, never>; Returns: AdminDisputeRow[] };
+      register_push_token: { Args: { p_token: string; p_platform: 'ios' | 'android' | 'web' }; Returns: undefined };
       search_listings: {
         Args: {
           p_lat?: number;

@@ -4,6 +4,7 @@ import { supabase } from './supabase';
 
 export const PHOTO_BUCKET = 'listing-photos';
 export const DOC_BUCKET = 'listing-docs';
+export const MESSAGE_PHOTO_BUCKET = 'message-photos';
 
 /** Public URL for a listing photo (the photos bucket is public). */
 export function photoUrl(path: string | null | undefined): string | null {

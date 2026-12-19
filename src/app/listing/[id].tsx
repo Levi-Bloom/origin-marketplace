@@ -286,6 +286,15 @@ export default function ListingDetail() {
               </Body>
             </View>
           </Card>
+          {!mine ? (
+            <Text
+              accessibilityRole="button"
+              onPress={() => router.push({ pathname: '/report', params: { listing_id: listing.id } })}
+              style={[styles.report, { color: t.muted }]}
+            >
+              Report this listing
+            </Text>
+          ) : null}
         </View>
       </ScrollView>
 
@@ -342,5 +351,6 @@ const styles = StyleSheet.create({
   info: { flexDirection: 'row', gap: 10, padding: 14, borderRadius: 12 },
   seller: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 },
   sellerName: { fontFamily: fonts.bodySemibold, fontSize: 16 },
+  report: { alignSelf: 'center', padding: 12, fontFamily: fonts.bodySemibold, fontSize: 14, textDecorationLine: 'underline' },
   bar: { flexDirection: 'row', gap: 10, paddingHorizontal: spacing.md, paddingTop: 12, borderTopWidth: 1 },
 });

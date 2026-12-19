@@ -3,7 +3,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Body, Button, Card, Chip, ErrorText, Field, Screen, Segmented } from '@/components/ui';
@@ -72,6 +72,16 @@ export default function Sell() {
   const [pinned, setPinned] = useState<Place | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [publishing, setPublishing] = useState<string | null>(null);
+  const [payoutsEnabled, setPayoutsEnabled] = useState(true);
+
+  useEffect(() => {
+    if (step !== 4) return;
+    let active = true;
+    supabase.rpc('get_my_profile').then(({ data }) => active && setPayoutsEnabled(!!data?.[0]?.payouts_enabled));
+    return () => {
+      active = false;
+    };
+  }, [step]);
 
   const set = (patch: Partial<typeof EMPTY>) => setForm((f) => ({ ...f, ...patch }));
   const where = pinned ?? place;
@@ -384,6 +394,11 @@ export default function Sell() {
                 <Body size={14} style={{ color: t.successText }}>
                   Paid out once the buyer confirms pickup.
                 </Body>
+                {!payoutsEnabled ? (
+                  <Text accessibilityRole="link" onPress={() => router.push('/account/payouts')} style={[styles.payoutLink, { color: t.successText }]}>
+                    Set up payouts so buyers can pay you in the app ›
+                  </Text>
+                ) : null}
               </View>
             </>
           ) : null}
@@ -429,5 +444,6 @@ const styles = StyleSheet.create({
   priceInput: { fontFamily: fonts.heading, fontSize: 24, minHeight: 56 },
   payout: { padding: 14, borderRadius: 14, gap: 4 },
   payoutTitle: { fontFamily: fonts.bodyBold, fontSize: 14 },
+  payoutLink: { marginTop: 6, fontFamily: fonts.bodySemibold, fontSize: 14, textDecorationLine: 'underline' },
   footer: { flexDirection: 'row', gap: 10, paddingHorizontal: spacing.md, paddingVertical: 12, borderTopWidth: 1 },
 });

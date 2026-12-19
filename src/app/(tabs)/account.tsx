@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar, Badge, Body, Button, Card, PhotoPlaceholder, Row, Screen, SectionTitle, Title } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
@@ -27,13 +27,15 @@ export default function Account() {
   const [profile, setProfile] = useState<Tables<'profiles'> | null>(null);
   const [listings, setListings] = useState<MyListing[]>([]);
   const [savedCount, setSavedCount] = useState(0);
+  const [orderCount, setOrderCount] = useState(0);
+  const [isAdmin, setIsAdmin] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
       if (!session) return;
       let active = true;
       (async () => {
-        const [p, l, s] = await Promise.all([
+        const [p, l, s, o, adm] = await Promise.all([
           supabase.rpc('get_my_profile'),
           supabase
             .from('listings')
@@ -43,6 +45,8 @@ export default function Account() {
             .order('created_at', { ascending: false })
             .limit(20),
           supabase.from('saved_listings').select('listing_id', { count: 'exact', head: true }).eq('user_id', session.user.id),
+          supabase.rpc('my_orders'),
+          supabase.rpc('is_admin'),
         ]);
         const ids = (l.data ?? []).map((x) => x.id);
         const photos = ids.length
@@ -52,6 +56,8 @@ export default function Account() {
         setProfile(p.data?.[0] ?? null);
         setListings((l.data ?? []).map((x) => ({ ...x, cover: photoUrl(photos.find((ph) => ph.listing_id === x.id)?.storage_path) })));
         setSavedCount(s.count ?? 0);
+        setOrderCount((o.data ?? []).filter((x) => x.status === 'paid' || x.status === 'picked_up' || x.status === 'disputed').length);
+        setIsAdmin(!!adm.data);
       })();
       return () => {
         active = false;
@@ -118,8 +124,14 @@ export default function Account() {
           <SectionTitle>Buying and selling</SectionTitle>
           <Card>
             <Row icon="heart-outline" title="Saved listings" subtitle={`${savedCount} saved`} onPress={() => router.push('/account/saved')} />
-            <Row icon="bag-outline" title="Orders" subtitle="Coming with in-app payments" />
-            <Row icon="card-outline" title="Payouts" subtitle="Coming with in-app payments" last />
+            <Row icon="bag-outline" title="Orders" subtitle={orderCount ? `${orderCount} in progress` : 'Purchases and sales'} onPress={() => router.push('/account/orders')} />
+            <Row
+              icon="card-outline"
+              title="Payouts"
+              subtitle={profile?.payouts_enabled ? 'On · paid to your bank' : 'Set up to get paid in the app'}
+              onPress={() => router.push('/account/payouts')}
+              last
+            />
           </Card>
         </View>
 
@@ -127,7 +139,17 @@ export default function Account() {
           <SectionTitle>Settings</SectionTitle>
           <Card>
             <Row icon="person-outline" title="Profile details" subtitle="Name, farm, phone and town" onPress={() => router.push('/account/edit')} />
-            <Row icon="shield-checkmark-outline" title="Verification" subtitle={profile?.verified ? 'Verified' : 'Not verified yet'} last />
+            {Platform.OS !== 'web' ? (
+              <Row icon="notifications-outline" title="Notifications" subtitle="Messages, sales and payouts" onPress={() => Linking.openSettings()} />
+            ) : null}
+            <Row
+              icon="shield-checkmark-outline"
+              title="Verification"
+              subtitle={profile?.verified ? 'Verified' : 'Confirm your phone to get the badge'}
+              onPress={() => router.push('/account/verify')}
+              last={!isAdmin}
+            />
+            {isAdmin ? <Row icon="construct-outline" title="Admin" subtitle="Reports and disputes" onPress={() => router.push('/account/admin')} last /> : null}
           </Card>
         </View>
 

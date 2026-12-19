@@ -5,27 +5,29 @@ import { useEffect, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Body, Button, Card, IconButton, Loading, PhotoPlaceholder, Screen } from '@/components/ui';
+import { Body, Button, Card, ErrorText, IconButton, Loading, PhotoPlaceholder, Screen } from '@/components/ui';
+import { callFunction } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { startConversation } from '@/lib/conversations';
 import type { Tables } from '@/lib/database.types';
 import { formatMoney, lotTotal, placeText, PRICE_UNIT } from '@/lib/format';
+import { paymentsAvailable, paymentsUnavailableReason, usePayment } from '@/lib/payments';
 import { photoUrl } from '@/lib/storage';
 import { supabase } from '@/lib/supabase';
 import { fonts, spacing, useTheme } from '@/lib/theme';
 
-type Info = { listing: Tables<'listings'>; cover: string | null; seller: string };
+type Info = { listing: Tables<'listings'>; cover: string | null; seller: string; sellerCanBePaid: boolean };
+type Checkout = { order_id: string; client_secret: string; amount_cents: number };
 
-/** Payments arrive in milestone 5 (Stripe Connect). Until then this screen explains the flow and routes buyers to the seller. */
-const PAYMENTS_LIVE = false;
-
-export default function Checkout() {
+export default function CheckoutScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const { session } = useAuth();
+  const { pay } = usePayment();
   const [info, setInfo] = useState<Info | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<'pay' | 'message' | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -34,13 +36,14 @@ export default function Checkout() {
       if (!listing || !active) return;
       const [ph, sp] = await Promise.all([
         supabase.from('listing_photos').select('storage_path').eq('listing_id', id).order('sort_order').limit(1),
-        supabase.from('profiles').select('display_name, farm_name').eq('id', listing.seller_id).maybeSingle(),
+        supabase.from('profiles').select('display_name, farm_name, payouts_enabled').eq('id', listing.seller_id).maybeSingle(),
       ]);
       if (!active) return;
       setInfo({
         listing,
         cover: photoUrl(ph.data?.[0]?.storage_path),
         seller: sp.data?.farm_name || sp.data?.display_name || 'the seller',
+        sellerCanBePaid: !!sp.data?.payouts_enabled,
       });
     })();
     return () => {
@@ -49,19 +52,48 @@ export default function Checkout() {
   }, [id]);
 
   if (!info) return <Screen><Loading /></Screen>;
-  const { listing, cover, seller } = info;
-  const total = lotTotal(listing.price_cents, listing.price_type, listing.head_count) ?? listing.price_cents;
+  const { listing, cover, seller, sellerCanBePaid } = info;
+  const total = lotTotal(listing.price_cents, listing.price_type, listing.head_count);
+  const byWeight = listing.price_type === 'per_lb';
+
+  // Why the buyer can't pay in the app right now, if they can't.
+  const blocker = !paymentsAvailable
+    ? paymentsUnavailableReason
+    : byWeight
+      ? 'This listing is priced by weight, so the total isn\u2019t known yet. Agree the total with the seller in Messages.'
+      : !sellerCanBePaid
+        ? `${seller} hasn\u2019t set up in-app payouts yet. Arrange payment with them in Messages.`
+        : listing.status !== 'active'
+          ? 'This listing is no longer for sale.'
+          : null;
 
   async function messageSeller() {
     if (!session) return;
-    setBusy(true);
+    setBusy('message');
     try {
       const conversationId = await startConversation(listing.id, listing.seller_id, session.user.id);
       router.replace({ pathname: '/chat/[id]', params: { id: conversationId } });
     } catch (e) {
       Alert.alert('Could not start a conversation', e instanceof Error ? e.message : String(e));
     } finally {
-      setBusy(false);
+      setBusy(null);
+    }
+  }
+
+  async function payNow() {
+    setBusy('pay');
+    setError(null);
+    const res = await callFunction<Checkout>('create-checkout', { listing_id: listing.id });
+    if (!res.ok) {
+      setBusy(null);
+      return setError(res.error);
+    }
+    const result = await pay(res.data.client_secret);
+    setBusy(null);
+    if (result.status === 'paid') {
+      router.replace({ pathname: '/order/[id]', params: { id: res.data.order_id, justPaid: '1' } });
+    } else if (result.status === 'failed') {
+      setError(result.message);
     }
   }
 
@@ -96,14 +128,14 @@ export default function Checkout() {
         <Card style={styles.section}>
           <Text style={[styles.sectionTitle, { color: t.text }]}>Order summary</Text>
           <View style={styles.line}>
-            <Body style={{ color: t.mutedStrong }}>
+            <Body style={{ color: t.mutedStrong, flex: 1 }}>
               {listing.price_type === 'each'
                 ? `${listing.head_count} head × ${formatMoney(listing.price_cents)}`
                 : listing.price_type === 'lot'
                   ? `Whole lot · ${listing.head_count} head`
                   : `${formatMoney(listing.price_cents)} ${PRICE_UNIT.per_lb} · weighed at pickup`}
             </Body>
-            <Body>{listing.price_type === 'per_lb' ? 'TBD' : formatMoney(total)}</Body>
+            <Body>{total != null ? formatMoney(total) : 'TBD'}</Body>
           </View>
           <View style={styles.line}>
             <Body style={{ color: t.mutedStrong }}>Platform fee</Body>
@@ -111,7 +143,7 @@ export default function Checkout() {
           </View>
           <View style={[styles.line, styles.totalLine, { borderTopColor: t.divider }]}>
             <Text style={[styles.totalLabel, { color: t.text }]}>Total</Text>
-            <Text style={[styles.total, { color: t.primary }]}>{listing.price_type === 'per_lb' ? 'By weight' : formatMoney(total)}</Text>
+            <Text style={[styles.total, { color: t.primary }]}>{total != null ? formatMoney(total) : 'By weight'}</Text>
           </View>
         </Card>
 
@@ -129,24 +161,25 @@ export default function Checkout() {
           ))}
         </Card>
 
-        {!PAYMENTS_LIVE ? (
+        {blocker ? (
           <View style={[styles.notice, { backgroundColor: t.infoBg }]}>
             <Ionicons name="information-circle-outline" size={18} color={t.infoText} />
             <Body size={14} style={{ flex: 1, color: t.infoText }}>
-              In-app payment isn&apos;t switched on yet. For now, agree on payment and pickup with {seller} in Messages.
+              {blocker}
             </Body>
           </View>
         ) : null}
+        <ErrorText>{error}</ErrorText>
       </ScrollView>
 
       <View style={[styles.footer, { backgroundColor: t.surface, borderTopColor: t.border, paddingBottom: Math.max(insets.bottom, 12) }]}>
-        {PAYMENTS_LIVE ? (
-          <Button label={`Pay ${formatMoney(total)}`} onPress={() => {}} />
+        {blocker ? (
+          <Button label={`Message ${seller}`} icon="chatbubble-outline" onPress={messageSeller} loading={busy === 'message'} />
         ) : (
-          <Button label={`Message ${seller}`} icon="chatbubble-outline" onPress={messageSeller} loading={busy} />
+          <Button label={`Pay ${formatMoney(total ?? 0)}`} icon="lock-closed" onPress={payNow} loading={busy === 'pay'} />
         )}
         <Body muted size={12} style={{ textAlign: 'center' }}>
-          By buying you agree to the Origin Marketplace terms.
+          By buying you agree to the Origin Marketplace terms. Payments are processed by Stripe.
         </Body>
       </View>
     </Screen>
