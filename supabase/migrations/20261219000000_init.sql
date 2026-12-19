@@ -1,7 +1,7 @@
 -- Origin Marketplace: initial schema (milestone 1)
 -- Tables for later milestones are created now so the data model is settled early.
-
-create extension if not exists postgis with schema extensions;
+-- Locations are plain latitude/longitude; distance search uses the haversine formula
+-- (see search_listings), which is plenty for this scale and needs no extension.
 
 -- Enums ---------------------------------------------------------------------
 
@@ -23,7 +23,8 @@ create table public.profiles (
   phone text,
   city text,
   state text,
-  location extensions.geography(point, 4326),
+  latitude double precision check (latitude between -90 and 90),
+  longitude double precision check (longitude between -180 and 180),
   verified boolean not null default false,
   stripe_account_id text,
   created_at timestamptz not null default now(),
@@ -64,7 +65,8 @@ create table public.listings (
   description text,
   city text,
   state text,
-  location extensions.geography(point, 4326),
+  latitude double precision check (latitude between -90 and 90),
+  longitude double precision check (longitude between -180 and 180),
   status public.listing_status not null default 'draft',
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
@@ -72,7 +74,7 @@ create table public.listings (
 
 create index listings_status_created_idx on public.listings (status, created_at desc);
 create index listings_species_idx on public.listings (species) where status = 'active';
-create index listings_location_idx on public.listings using gist (location);
+create index listings_lat_lng_idx on public.listings (latitude, longitude) where status = 'active';
 create index listings_seller_idx on public.listings (seller_id);
 
 create table public.listing_photos (
@@ -201,7 +203,7 @@ create policy "users update own profile" on public.profiles
 
 -- Users must not set their own verified flag or Stripe account.
 revoke update on public.profiles from authenticated;
-grant update (display_name, farm_name, phone, city, state, location) on public.profiles to authenticated;
+grant update (display_name, farm_name, phone, city, state, latitude, longitude) on public.profiles to authenticated;
 -- Phone and Stripe id are private: read them only through the owner's session via a view later.
 revoke select on public.profiles from anon, authenticated;
 grant select (id, display_name, farm_name, city, state, verified, created_at) on public.profiles to anon, authenticated;

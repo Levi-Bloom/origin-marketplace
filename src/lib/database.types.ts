@@ -27,7 +27,8 @@ type ProfileRow = {
   phone: string | null;
   city: string | null;
   state: string | null;
-  location: unknown | null;
+  latitude: number | null;
+  longitude: number | null;
   verified: boolean;
   stripe_account_id: string | null;
   created_at: string;
@@ -50,7 +51,8 @@ type ListingRow = {
   description: string | null;
   city: string | null;
   state: string | null;
-  location: unknown | null;
+  latitude: number | null;
+  longitude: number | null;
   status: ListingStatus;
   created_at: string;
   updated_at: string;
@@ -113,6 +115,51 @@ type ReportRow = {
   created_at: string;
 };
 
+type SavedListingRow = {
+  user_id: string;
+  listing_id: string;
+  created_at: string;
+};
+
+export type ListingSearchRow = {
+  id: string;
+  title: string;
+  species: Species;
+  breed: string | null;
+  sex: AnimalSex;
+  age_months: number | null;
+  weight_lbs: number | null;
+  head_count: number;
+  price_cents: number;
+  price_type: PriceType;
+  city: string | null;
+  state: string | null;
+  created_at: string;
+  cover_path: string | null;
+  has_health_cert: boolean;
+  is_registered: boolean;
+  seller_verified: boolean;
+  distance_miles: number | null;
+  total_count: number;
+};
+
+export type ConversationSummaryRow = {
+  conversation_id: string;
+  listing_id: string;
+  listing_title: string;
+  cover_path: string | null;
+  other_user_id: string;
+  other_name: string;
+  i_am_seller: boolean;
+  last_body: string | null;
+  last_has_image: boolean;
+  last_from_me: boolean;
+  last_message_at: string;
+  unread_count: number;
+};
+
+export type SearchSort = 'nearest' | 'newest' | 'price_low' | 'price_high';
+
 /** Columns with a database default become optional on insert. */
 type Insertable<Row, Required extends keyof Row> = Pick<Row, Required> & Partial<Omit<Row, Required>>;
 
@@ -134,10 +181,30 @@ export type Database = {
       messages: Table<MessageRow, 'conversation_id' | 'sender_id'>;
       orders: Table<OrderRow, 'listing_id' | 'buyer_id' | 'seller_id' | 'amount_cents'>;
       reports: Table<ReportRow, 'reporter_id' | 'reason'>;
+      saved_listings: Table<SavedListingRow, 'user_id' | 'listing_id'>;
     };
     Views: { [_ in never]: never };
     Functions: {
       get_my_profile: { Args: Record<string, never>; Returns: ProfileRow[] };
+      my_conversations: { Args: Record<string, never>; Returns: ConversationSummaryRow[] };
+      search_listings: {
+        Args: {
+          p_lat?: number;
+          p_lng?: number;
+          p_radius_miles?: number;
+          p_species?: Species[];
+          p_query?: string;
+          p_min_cents?: number;
+          p_max_cents?: number;
+          p_health_cert?: boolean;
+          p_registered?: boolean;
+          p_verified?: boolean;
+          p_sort?: SearchSort;
+          p_limit?: number;
+          p_offset?: number;
+        };
+        Returns: ListingSearchRow[];
+      };
     };
     Enums: {
       species: Species;

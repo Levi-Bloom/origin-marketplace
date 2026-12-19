@@ -4,15 +4,20 @@ A mobile marketplace for buying and selling livestock. Built with Expo (React Na
 
 ## Status
 
-**Milestone 1 — setup** (this commit)
+**Built**
 
-- Expo SDK 58 app with Expo Router: Browse, Sell, Messages and Account tabs
-- Passwordless email sign-in (6-digit code) with Supabase Auth
-- Account screen to edit name, farm, phone, city and state
-- Browse lists active listings
-- Database schema for the whole MVP with row-level security, storage buckets and realtime for chat
+- Sign in with a 6-digit email code
+- **Browse:** two-column listing grid, species chips, breed search, sort, distance from your location, filter sheet (distance, species, price, health certificate, registered, verified sellers)
+- **Listing detail:** photo pager, price and lot total, details, health papers (tap to open), seller, save, share; sellers can mark sold, remove or relist
+- **Sell:** 4-step flow — photos (library or camera, pick the cover), details, health documents and official IDs, price and pickup town — uploads photos (resized) and documents, then publishes
+- **Messages:** conversation list with unread counts and buying/selling tabs; live chat with read receipts
+- **Account:** profile, my listings with status, saved listings, profile editing
+- Design: Origin Marketplace brand header, Archivo + Inter type, pasture green, faint Origin symbol watermark, light and dark mode
 
-Next: listings with photos (2), search and filters (3), messaging (4), payments (5), trust and launch (6).
+**Not yet**
+
+- In-app payments and payouts (milestone 5). Checkout explains the protected-payment flow and sends buyers to Messages for now.
+- Photos in chat, push notifications, verification, admin tools (milestone 6)
 
 ## Getting started
 
@@ -30,17 +35,19 @@ Next: listings with photos (2), search and filters (3), messaging (4), payments 
    npx supabase db push
    ```
 
-   Or paste `supabase/migrations/20261219000000_init.sql` into the SQL editor.
+   Or paste each file in `supabase/migrations/` into the SQL editor, in order.
 
-3. **Send codes, not links.** In Supabase → Authentication → Emails → *Magic Link*, put `{{ .Token }}` in the template so the email contains the 6-digit code the app asks for.
+3. **Realtime chat** needs no setup: the first migration adds `messages` to Supabase Realtime.
 
-4. **Configure the app**
+4. **Send codes, not links.** In Supabase → Authentication → Emails → *Magic Link*, put `{{ .Token }}` in the template so the email contains the 6-digit code the app asks for.
+
+5. **Configure the app**
 
    ```bash
    cp .env.example .env   # then fill in your project URL and publishable key
    ```
 
-5. **Run**
+6. **Run**
 
    ```bash
    npx expo start
@@ -56,12 +63,20 @@ src/
     _layout.tsx         Root stack, auth gate (Stack.Protected)
     (auth)/sign-in.tsx  Email code sign-in
     (tabs)/             Browse, Sell, Messages, Account
-  components/ui.tsx     Screen, Title, Button, Field, EmptyState
+    listing/[id].tsx    Listing detail
+    checkout/[id].tsx   Checkout (payments not live yet)
+    chat/[id].tsx       Conversation
+    filters.tsx         Filter sheet (modal)
+    account/            Edit profile, saved listings
+  components/           Shared UI (ui.tsx) and ListingCard
   lib/
     supabase.ts         Supabase client (session stored in AsyncStorage)
     auth.tsx            Session context
     database.types.ts   Table types (regenerate after schema changes)
-    theme.ts            Light and dark colors, spacing
+    theme.ts            Colors, fonts, spacing from the design canvas
+    location.tsx        Device location (expo-location) for distance search
+    filters.tsx         Browse filters shared by Browse and the filter sheet
+    storage.ts          Photo/document upload and URLs
 supabase/migrations/    SQL schema, RLS policies, storage buckets
 ```
 
@@ -70,6 +85,7 @@ supabase/migrations/    SQL schema, RLS policies, storage buckets
 - `profiles.phone` and `profiles.stripe_account_id` are hidden from other users by column grants. A user reads their own full profile with `rpc('get_my_profile')`. Select profile columns by name, not `*`.
 - Users cannot set `profiles.verified`; that is for admins.
 - Orders are written only by server code (service role) once payments land.
+- Distance search uses latitude/longitude and the haversine formula in `search_listings` (no PostGIS needed). Profiles' coordinates are private.
 - Storage paths are `<user_id>/<listing_id>/<file>`; users can only upload into their own folder.
 - Regenerate types after schema changes:
 

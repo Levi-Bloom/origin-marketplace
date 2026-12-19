@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
 
-import { Body, Button, ErrorText, Field, Screen, Title } from '@/components/ui';
+import { Body, BrandTitle, Button, ErrorText, Field, Screen, Watermark } from '@/components/ui';
 import { supabase } from '@/lib/supabase';
 import { spacing } from '@/lib/theme';
 
@@ -13,12 +13,13 @@ export default function SignIn() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const emailValid = /^\S+@\S+\.\S+$/.test(email.trim());
+  const trimmed = email.trim();
+  const emailValid = /^\S+@\S+\.\S+$/.test(trimmed);
 
   async function sendCode() {
     setBusy(true);
     setError(null);
-    const { error } = await supabase.auth.signInWithOtp({ email: email.trim() });
+    const { error } = await supabase.auth.signInWithOtp({ email: trimmed });
     setBusy(false);
     if (error) return setError(error.message);
     setStep('code');
@@ -27,7 +28,7 @@ export default function SignIn() {
   async function verifyCode() {
     setBusy(true);
     setError(null);
-    const { error } = await supabase.auth.verifyOtp({ email: email.trim(), token: code.trim(), type: 'email' });
+    const { error } = await supabase.auth.verifyOtp({ email: trimmed, token: code.trim(), type: 'email' });
     setBusy(false);
     // On success the auth listener updates the session and the router leaves this screen.
     if (error) setError(error.message);
@@ -35,11 +36,14 @@ export default function SignIn() {
 
   return (
     <Screen>
+      <Watermark top={60} />
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.flex}>
         <View style={styles.container}>
           <View style={styles.header}>
-            <Title>Origin Marketplace</Title>
-            <Body muted>Buy and sell livestock from farms near you.</Body>
+            <BrandTitle size={34} />
+            <Body muted size={17}>
+              Buy and sell livestock from farms and ranches near you.
+            </Body>
           </View>
 
           {step === 'email' ? (
@@ -48,7 +52,7 @@ export default function SignIn() {
                 label="Email"
                 value={email}
                 onChangeText={setEmail}
-                placeholder="you@farm.com"
+                placeholder="you@yourfarm.com"
                 autoCapitalize="none"
                 autoComplete="email"
                 keyboardType="email-address"
@@ -58,10 +62,13 @@ export default function SignIn() {
               />
               <ErrorText>{error}</ErrorText>
               <Button label="Send sign-in code" onPress={sendCode} loading={busy} disabled={!emailValid} />
+              <Body muted size={13}>
+                No password needed. New here? We&apos;ll set up your account with the same code.
+              </Body>
             </View>
           ) : (
             <View style={styles.form}>
-              <Body muted>We sent a code to {email.trim()}.</Body>
+              <Body muted>We sent a 6-digit code to {trimmed}.</Body>
               <Field
                 label="Code"
                 value={code}
@@ -72,6 +79,7 @@ export default function SignIn() {
                 textContentType="oneTimeCode"
                 maxLength={8}
                 autoFocus
+                style={styles.code}
               />
               <ErrorText>{error}</ErrorText>
               <Button label="Sign in" onPress={verifyCode} loading={busy} disabled={code.length < 6} />
@@ -96,5 +104,6 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   container: { flex: 1, justifyContent: 'center', padding: spacing.lg, gap: spacing.xl },
   header: { gap: spacing.sm },
-  form: { gap: spacing.md },
+  form: { gap: 14 },
+  code: { fontSize: 24, letterSpacing: 8, minHeight: 56 },
 });
