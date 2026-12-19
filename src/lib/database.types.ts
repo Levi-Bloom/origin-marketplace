@@ -1,0 +1,155 @@
+// Hand-written to match supabase/migrations. Once your project is linked, regenerate with:
+//   npx supabase gen types typescript --linked > src/lib/database.types.ts
+
+export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
+
+type Species =
+  | 'cattle'
+  | 'bison'
+  | 'sheep'
+  | 'goats'
+  | 'swine'
+  | 'horses'
+  | 'poultry'
+  | 'rabbits'
+  | 'alpacas_llamas'
+  | 'other';
+type AnimalSex = 'male' | 'female' | 'castrated' | 'mixed' | 'unknown';
+type PriceType = 'each' | 'per_lb' | 'lot';
+type ListingStatus = 'draft' | 'active' | 'pending' | 'sold' | 'removed';
+type ListingDocType = 'health_certificate' | 'registration' | 'test_results' | 'other';
+type OrderStatus = 'paid' | 'picked_up' | 'released' | 'disputed' | 'refunded';
+
+type ProfileRow = {
+  id: string;
+  display_name: string | null;
+  farm_name: string | null;
+  phone: string | null;
+  city: string | null;
+  state: string | null;
+  location: unknown | null;
+  verified: boolean;
+  stripe_account_id: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+type ListingRow = {
+  id: string;
+  seller_id: string;
+  title: string;
+  species: Species;
+  breed: string | null;
+  sex: AnimalSex;
+  age_months: number | null;
+  weight_lbs: number | null;
+  head_count: number;
+  price_cents: number;
+  price_type: PriceType;
+  official_ids: string[];
+  description: string | null;
+  city: string | null;
+  state: string | null;
+  location: unknown | null;
+  status: ListingStatus;
+  created_at: string;
+  updated_at: string;
+};
+
+type ListingPhotoRow = {
+  id: string;
+  listing_id: string;
+  storage_path: string;
+  sort_order: number;
+  created_at: string;
+};
+
+type ListingDocRow = {
+  id: string;
+  listing_id: string;
+  doc_type: ListingDocType;
+  storage_path: string;
+  created_at: string;
+};
+
+type ConversationRow = {
+  id: string;
+  listing_id: string;
+  buyer_id: string;
+  seller_id: string;
+  last_message_at: string;
+  created_at: string;
+};
+
+type MessageRow = {
+  id: string;
+  conversation_id: string;
+  sender_id: string;
+  body: string | null;
+  image_path: string | null;
+  created_at: string;
+  read_at: string | null;
+};
+
+type OrderRow = {
+  id: string;
+  listing_id: string;
+  buyer_id: string;
+  seller_id: string;
+  amount_cents: number;
+  fee_cents: number;
+  stripe_payment_intent_id: string | null;
+  status: OrderStatus;
+  created_at: string;
+  updated_at: string;
+};
+
+type ReportRow = {
+  id: string;
+  reporter_id: string;
+  listing_id: string | null;
+  reported_user_id: string | null;
+  reason: string;
+  created_at: string;
+};
+
+/** Columns with a database default become optional on insert. */
+type Insertable<Row, Required extends keyof Row> = Pick<Row, Required> & Partial<Omit<Row, Required>>;
+
+type Table<Row, Required extends keyof Row> = {
+  Row: Row;
+  Insert: Insertable<Row, Required>;
+  Update: Partial<Row>;
+  Relationships: [];
+};
+
+export type Database = {
+  public: {
+    Tables: {
+      profiles: Table<ProfileRow, 'id'>;
+      listings: Table<ListingRow, 'seller_id' | 'title' | 'species' | 'price_cents'>;
+      listing_photos: Table<ListingPhotoRow, 'listing_id' | 'storage_path'>;
+      listing_docs: Table<ListingDocRow, 'listing_id' | 'doc_type' | 'storage_path'>;
+      conversations: Table<ConversationRow, 'listing_id' | 'buyer_id' | 'seller_id'>;
+      messages: Table<MessageRow, 'conversation_id' | 'sender_id'>;
+      orders: Table<OrderRow, 'listing_id' | 'buyer_id' | 'seller_id' | 'amount_cents'>;
+      reports: Table<ReportRow, 'reporter_id' | 'reason'>;
+    };
+    Views: { [_ in never]: never };
+    Functions: {
+      get_my_profile: { Args: Record<string, never>; Returns: ProfileRow[] };
+    };
+    Enums: {
+      species: Species;
+      animal_sex: AnimalSex;
+      price_type: PriceType;
+      listing_status: ListingStatus;
+      listing_doc_type: ListingDocType;
+      order_status: OrderStatus;
+    };
+    CompositeTypes: { [_ in never]: never };
+  };
+};
+
+export type Tables<T extends keyof Database['public']['Tables']> = Database['public']['Tables'][T]['Row'];
+export type Enums<T extends keyof Database['public']['Enums']> = Database['public']['Enums'][T];
